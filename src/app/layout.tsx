@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'Hold\'em Timer',
+  title: 'Poker Królewski',
   description: 'A simple poker timer for Texas Hold\'em games.',
 };
 

@@ -405,7 +405,7 @@ export default function PokerTimer() {
   return (
     <div className="space-y-4 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-4xl font-bold tracking-tighter text-accent flex items-center gap-3"><AceOfSpadesIcon className="h-10 w-10"/>Hold'em Timer</h1>
+        <h1 className="text-4xl font-bold tracking-tighter text-accent flex items-center gap-3"><AceOfSpadesIcon className="h-10 w-10"/>Poker Królewski</h1>
         <div className="flex gap-2">
             <Button onClick={togglePause} size="default" className="w-[120px] bg-accent hover:bg-accent/90 text-accent-foreground">
               {gameState.isPaused ? <Play className="mr-2" /> : <Pause className="mr-2" />}
