@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,11 +9,23 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatCard } from '@/components/stat-card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma } from 'lucide-react';
 
 interface BlindLevel {
   smallBlind: number;
   bigBlind: number;
+  ante: number;
 }
 
 interface GameSettings {
@@ -43,7 +55,7 @@ const formatTime = (totalSeconds: number): string => {
 };
 
 const defaultBlinds: BlindLevel[] = [
-  { smallBlind: 100, bigBlind: 200 },
+  { smallBlind: 100, bigBlind: 200, ante: 200 },
 ];
 
 export default function PokerTimer() {
@@ -70,6 +82,24 @@ export default function PokerTimer() {
   });
 
   const [blindIncrement, setBlindIncrement] = useState(500);
+  const audioContextRef = useRef<AudioContext | null>(null);
+
+  const playLevelEndSound = () => {
+    if (!audioContextRef.current) return;
+    const oscillator = audioContextRef.current.createOscillator();
+    const gainNode = audioContextRef.current.createGain();
+    
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(880, audioContextRef.current.currentTime);
+    gainNode.gain.setValueAtTime(0.5, audioContextRef.current.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContextRef.current.currentTime + 1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContextRef.current.destination);
+    
+    oscillator.start();
+    oscillator.stop(audioContextRef.current.currentTime + 1);
+  };
 
   const totalChips = useMemo(() => {
     return settings.initialStack * settings.initialPlayers + gameState.rebuys * settings.rebuyStack + gameState.addOns * settings.addOnStack;
@@ -94,6 +124,7 @@ export default function PokerTimer() {
             gameTimer = setInterval(() => {
                 setGameState(prev => {
                     if (prev.levelTime <= 1) {
+                        playLevelEndSound();
                         const nextLevel = prev.currentLevel < settings.blinds.length ? prev.currentLevel + 1 : prev.currentLevel;
                         return {
                             ...prev,
@@ -130,15 +161,20 @@ export default function PokerTimer() {
   const handleBlindChange = (index: number, field: keyof BlindLevel, value: string) => {
     const numericValue = Number(value);
     const newBlinds = [...settings.blinds];
-    newBlinds[index] = { ...newBlinds[index], [field]: isNaN(numericValue) ? 0 : numericValue };
+    const updatedBlind = { ...newBlinds[index], [field]: isNaN(numericValue) ? 0 : numericValue };
+    if (field === 'bigBlind' && updatedBlind.ante === newBlinds[index].bigBlind) {
+        updatedBlind.ante = updatedBlind.bigBlind;
+    }
+    newBlinds[index] = updatedBlind;
     setSettings(prev => ({ ...prev, blinds: newBlinds }));
   };
 
   const addBlindLevel = () => {
-    const lastLevel = settings.blinds[settings.blinds.length - 1] || { smallBlind: 0, bigBlind: 0 };
+    const lastLevel = settings.blinds[settings.blinds.length - 1] || { smallBlind: 0, bigBlind: 0, ante: 0 };
     const increment = Number(blindIncrement) || 0;
     const newSmallBlind = lastLevel.smallBlind + increment;
-    const newLevel = { smallBlind: newSmallBlind, bigBlind: newSmallBlind * 2 };
+    const newBigBlind = newSmallBlind * 2;
+    const newLevel = { smallBlind: newSmallBlind, bigBlind: newBigBlind, ante: newBigBlind };
     setSettings(prev => ({ ...prev, blinds: [...prev.blinds, newLevel]}));
   };
 
@@ -149,6 +185,9 @@ export default function PokerTimer() {
   };
 
   const handleStartGame = () => {
+    if (typeof window !== 'undefined' && !audioContextRef.current) {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
     const parsedSettings = {
         levelDuration: Number(settings.levelDuration) || 15,
         initialPlayers: Number(settings.initialPlayers) || 9,
@@ -158,6 +197,7 @@ export default function PokerTimer() {
         blinds: settings.blinds.map(b => ({
           smallBlind: Number(b.smallBlind) || 0,
           bigBlind: Number(b.bigBlind) || 0,
+          ante: Number(b.ante) || 0,
         })).filter(b => b.smallBlind > 0 && b.bigBlind > 0),
     };
 
@@ -185,7 +225,7 @@ export default function PokerTimer() {
     setGameState(prev => ({
         ...prev,
         isPaused: !prev.isPaused,
-        breakTime: prev.isPaused ? prev.breakTime : 0,
+        breakTime: 0,
     }));
   };
 
@@ -202,6 +242,10 @@ export default function PokerTimer() {
       addOns: 0,
       breakTime: 0,
     });
+    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+      audioContextRef.current.close();
+    }
+    audioContextRef.current = null;
   };
 
   const handlePlayerCount = (amount: number) => {
@@ -256,10 +300,11 @@ export default function PokerTimer() {
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead className="w-1/4">Level</TableHead>
-                            <TableHead className="w-1/3">Small Blind</TableHead>
-                            <TableHead className="w-1/3">Big Blind</TableHead>
-                            <TableHead className="w-1/12"></TableHead>
+                            <TableHead className="w-1/5">Level</TableHead>
+                            <TableHead className="w-1/4">Small Blind</TableHead>
+                            <TableHead className="w-1/4">Big Blind</TableHead>
+                            <TableHead className="w-1/4">Ante</TableHead>
+                            <TableHead className="w-auto"></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -271,6 +316,9 @@ export default function PokerTimer() {
                                 </TableCell>
                                 <TableCell>
                                     <Input type="number" value={level.bigBlind} onChange={(e) => handleBlindChange(index, 'bigBlind', e.target.value)} className="h-8"/>
+                                </TableCell>
+                                <TableCell>
+                                    <Input type="number" value={level.ante} onChange={(e) => handleBlindChange(index, 'ante', e.target.value)} className="h-8"/>
                                 </TableCell>
                                 <TableCell>
                                     <Button variant="ghost" size="icon" onClick={() => removeBlindLevel(index)} disabled={settings.blinds.length <= 1}>
@@ -301,6 +349,8 @@ export default function PokerTimer() {
     );
   }
 
+  const levelTimerColor = gameState.levelTime <= 60 && !gameState.isPaused ? 'text-red-500' : 'text-accent';
+
   return (
     <div className="space-y-4 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
@@ -310,9 +360,25 @@ export default function PokerTimer() {
               {gameState.isPaused ? <Play className="mr-2" /> : <Pause className="mr-2" />}
               {gameState.isPaused ? 'Resume' : 'Pause'}
             </Button>
-            <Button onClick={handleReset} variant="outline" size="default" className="w-[120px]">
-              <Trash2 className="mr-2"/> Reset
-            </Button>
+             <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="default" className="w-[120px]">
+                  <Trash2 className="mr-2"/> Reset
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This action cannot be undone. This will permanently end the current game and reset all data.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleReset}>Yes, reset</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
         </div>
       </div>
       
@@ -325,11 +391,12 @@ export default function PokerTimer() {
             />
             <Card>
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Blinds</CardTitle>
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Blinds / Ante</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-2xl font-bold">{currentBlinds.smallBlind.toLocaleString()} / {currentBlinds.bigBlind.toLocaleString()}</p>
-                    {nextBlinds && <p className="text-sm text-muted-foreground">Next: {nextBlinds.smallBlind.toLocaleString()} / {nextBlinds.bigBlind.toLocaleString()}</p>}
+                    <p className="text-lg">Ante: {currentBlinds.ante.toLocaleString()}</p>
+                    {nextBlinds && <p className="text-sm text-muted-foreground">Next: {nextBlinds.smallBlind.toLocaleString()} / {nextBlinds.bigBlind.toLocaleString()} (Ante: {nextBlinds.ante.toLocaleString()})</p>}
                 </CardContent>
             </Card>
         </div>
@@ -345,7 +412,7 @@ export default function PokerTimer() {
                     <p className="text-sm font-medium text-muted-foreground">Level</p>
                     <p className="text-sm font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
                 </div>
-                <p className="text-7xl font-bold tracking-tighter text-accent">{formatTime(gameState.levelTime)}</p>
+                <p className={`text-7xl font-bold tracking-tighter ${levelTimerColor}`}>{formatTime(gameState.levelTime)}</p>
                 <Progress value={progressValue} className="w-full h-3 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
               </>
             )}
@@ -376,3 +443,5 @@ export default function PokerTimer() {
     </div>
   );
 }
+
+    
