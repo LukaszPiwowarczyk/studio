@@ -182,7 +182,11 @@ export default function PokerTimer() {
   };
 
   const togglePause = () => {
-    setGameState(prev => ({ ...prev, isPaused: !prev.isPaused }));
+    setGameState(prev => ({
+        ...prev,
+        isPaused: !prev.isPaused,
+        breakTime: prev.isPaused ? prev.breakTime : 0,
+    }));
   };
 
   const handleReset = () => {
@@ -298,16 +302,24 @@ export default function PokerTimer() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="text-center">
-        <h1 className="text-5xl font-bold tracking-tighter" style={{color: 'hsl(var(--accent))'}}>Hold'em Timer</h1>
-        <p className="text-muted-foreground">The game is on!</p>
+    <div className="space-y-4 animate-in fade-in duration-500">
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold tracking-tighter text-accent">Hold'em Timer</h1>
+        <div className="flex gap-2">
+            <Button onClick={togglePause} size="default" className="w-[120px] bg-accent hover:bg-accent/90 text-accent-foreground">
+              {gameState.isPaused ? <Play className="mr-2" /> : <Pause className="mr-2" />}
+              {gameState.isPaused ? 'Resume' : 'Pause'}
+            </Button>
+            <Button onClick={handleReset} variant="outline" size="default" className="w-[120px]">
+              <Trash2 className="mr-2"/> Reset
+            </Button>
+        </div>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-1 grid grid-rows-2 gap-4">
             <StatCard 
-                icon={<Timer size={24}/>} 
+                icon={<Timer size={20}/>} 
                 label="Total Time" 
                 value={formatTime(gameState.totalTime)} 
             />
@@ -321,57 +333,46 @@ export default function PokerTimer() {
                 </CardContent>
             </Card>
         </div>
-        <div className="md:col-span-2 p-6 rounded-lg bg-card flex flex-col justify-center items-center space-y-3">
+        <div className="md:col-span-2 p-6 rounded-lg bg-card flex flex-col justify-center items-center space-y-2">
             {gameState.isPaused ? (
                 <div className="text-center">
-                    <p className="text-5xl font-bold text-yellow-400">Break</p>
+                    <p className="text-4xl font-bold text-yellow-400">Break</p>
                     <p className="text-6xl font-bold tracking-tighter text-yellow-300">{formatTime(gameState.breakTime)}</p>
                 </div>
             ) : (
               <>
                 <div className="w-full flex justify-between items-baseline">
-                    <p className="text-sm font-medium text-muted-foreground">Current Level</p>
+                    <p className="text-sm font-medium text-muted-foreground">Level</p>
                     <p className="text-sm font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
                 </div>
                 <p className="text-7xl font-bold tracking-tighter text-accent">{formatTime(gameState.levelTime)}</p>
-                <Progress value={progressValue} className="w-full h-4 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
+                <Progress value={progressValue} className="w-full h-3 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
               </>
             )}
         </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard icon={<Users size={24}/>} label="Players" value={gameState.players}>
+        <StatCard icon={<Users size={20}/>} label="Players" value={gameState.players}>
            <div className="flex w-full gap-2">
             <Button variant="outline" size="sm" onClick={() => handlePlayerCount(-1)} disabled={gameState.players <= 0}><span className="sr-only">Remove player</span><Minus/></Button>
             <Button variant="outline" size="sm" onClick={() => handlePlayerCount(1)}><span className="sr-only">Add player</span><Plus/></Button>
            </div>
         </StatCard>
-        <StatCard icon={<Repeat size={24}/>} label="Rebuys" value={gameState.rebuys}>
+        <StatCard icon={<Repeat size={20}/>} label="Rebuys" value={gameState.rebuys}>
             <Button variant="outline" className="w-full" size="sm" onClick={handleRebuy}>
-                <Plus className="mr-2 h-4 w-4"/> Add Rebuy
+                <Plus className="mr-2 h-4 w-4"/> Rebuy
             </Button>
         </StatCard>
-        <StatCard icon={<PlusCircle size={24}/>} label="Add-ons" value={gameState.addOns}>
+        <StatCard icon={<PlusCircle size={20}/>} label="Add-ons" value={gameState.addOns}>
             <Button variant="outline" className="w-full" size="sm" onClick={handleAddOn}>
-                <Plus className="mr-2 h-4 w-4"/> Add Add-on
+                <Plus className="mr-2 h-4 w-4"/> Add-on
             </Button>
         </StatCard>
-        <StatCard icon={<Sigma size={24}/>} label="Total Chips" value={totalChips.toLocaleString()} />
-        <StatCard icon={<BarChart size={24}/>} label="Average Stack" value={averageStack.toLocaleString()} />
+        <StatCard icon={<Sigma size={20}/>} label="Total Chips" value={totalChips.toLocaleString()} />
+        <StatCard icon={<BarChart size={20}/>} label="Average Stack" value={averageStack.toLocaleString()} />
       </div>
 
-      <div className="flex flex-wrap justify-center gap-4 pt-4">
-        <Button onClick={togglePause} size="lg" className="min-w-[150px] bg-accent hover:bg-accent/90 text-accent-foreground">
-          {gameState.isPaused ? <Play className="mr-2" /> : <Pause className="mr-2" />}
-          {gameState.isPaused ? 'Resume' : 'Pause'}
-        </Button>
-        <Button onClick={handleReset} variant="outline" size="lg" className="min-w-[150px]">
-          <Trash2 className="mr-2"/> End & Reset
-        </Button>
-      </div>
     </div>
   );
 }
-
-    
