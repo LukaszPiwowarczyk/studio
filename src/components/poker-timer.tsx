@@ -60,11 +60,11 @@ const defaultBlinds: BlindLevel[] = [
 
 export default function PokerTimer() {
   const [settings, setSettings] = useState<GameSettings>({
-    levelDuration: 15,
-    initialPlayers: 9,
-    initialStack: 10000,
-    rebuyStack: 10000,
-    addOnStack: 15000,
+    levelDuration: 20,
+    initialPlayers: 7,
+    initialStack: 200000,
+    rebuyStack: 200000,
+    addOnStack: 100000,
     blinds: defaultBlinds,
   });
 
