@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma, Clock, Gamepad2, Hourglass } from 'lucide-react';
+import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma, Clock, Hourglass } from 'lucide-react';
 
 interface BlindLevel {
   smallBlind: number;
@@ -57,6 +57,19 @@ const formatTime = (totalSeconds: number): string => {
 const defaultBlinds: BlindLevel[] = [
   { smallBlind: 500, bigBlind: 1000, ante: 1000 },
 ];
+
+const AceOfSpadesIcon = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      {...props}
+    >
+      <path d="M12.38,2.25A2.25,2.25,0,0,0,10.23,4.4L5.3,12.35a2,2,0,0,0,0,2.3l.1.18a2,2,0,0,0,3.29.13L12,9.45l3.28,5.51a2,2,0,0,0,3.29-.13l.1-.18a2,2,0,0,0,0-2.3L13.77,4.4A2.25,2.25,0,0,0,12.38,2.25Z" />
+      <path d="M12,22a3.47,3.47,0,0,1-2.47-1H8.05a1,1,0,0,1,0-2H9.31a3.5,3.5,0,0,1,5.38,0h1.26a1,1,0,1,1,0,2h-1.48A3.47,3.47,0,0,1,12,22Z" />
+    </svg>
+);
+
 
 export default function PokerTimer() {
   const [settings, setSettings] = useState<GameSettings>({
@@ -392,7 +405,7 @@ export default function PokerTimer() {
   return (
     <div className="space-y-4 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold tracking-tighter text-accent flex items-center gap-2"><Gamepad2 />Hold'em Timer</h1>
+        <h1 className="text-4xl font-bold tracking-tighter text-accent flex items-center gap-3"><AceOfSpadesIcon className="h-10 w-10"/>Hold'em Timer</h1>
         <div className="flex gap-2">
             <Button onClick={togglePause} size="default" className="w-[120px] bg-accent hover:bg-accent/90 text-accent-foreground">
               {gameState.isPaused ? <Play className="mr-2" /> : <Pause className="mr-2" />}
@@ -454,8 +467,8 @@ export default function PokerTimer() {
             ) : (
               <>
                 <div className="w-full flex justify-between items-baseline">
-                    <p className="text-xl font-medium text-muted-foreground">Level</p>
-                    <p className="text-xl font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
+                    <p className="text-2xl font-medium text-muted-foreground">Level</p>
+                    <p className="text-2xl font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
                 </div>
                 <p className={`text-7xl font-bold tracking-tighter ${levelTimerColor}`}>{formatTime(gameState.levelTime)}</p>
                 <Progress value={progressValue} className="w-full h-3 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
