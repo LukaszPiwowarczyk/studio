@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma } from 'lucide-react';
+import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma, Clock } from 'lucide-react';
 
 interface BlindLevel {
   smallBlind: number;
@@ -81,8 +81,12 @@ export default function PokerTimer() {
     breakTime: 0,
   });
 
+  const [lastLevelEta, setLastLevelEta] = useState<Date | null>(null);
   const [blindIncrement, setBlindIncrement] = useState(500);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const gameStartTimeRef = useRef<Date | null>(null);
+  const pauseStartTimeRef = useRef<number | null>(null);
+  const totalPausedTimeRef = useRef(0);
 
   const playLevelEndSound = () => {
     if (!audioContextRef.current) return;
@@ -119,38 +123,50 @@ export default function PokerTimer() {
 
   useEffect(() => {
     let gameTimer: NodeJS.Timeout;
-    if (gameState.isStarted) {
-        if (!gameState.isPaused) {
-            gameTimer = setInterval(() => {
-                setGameState(prev => {
-                    if (prev.levelTime <= 1) {
-                        playLevelEndSound();
-                        const nextLevel = prev.currentLevel < settings.blinds.length ? prev.currentLevel + 1 : prev.currentLevel;
-                        return {
-                            ...prev,
-                            totalTime: prev.totalTime + 1,
-                            currentLevel: nextLevel,
-                            levelTime: settings.levelDuration * 60,
-                        };
-                    }
-                    return {
-                        ...prev,
-                        totalTime: prev.totalTime + 1,
-                        levelTime: prev.levelTime - 1,
-                    };
-                });
-            }, 1000);
-        } else {
-             gameTimer = setInterval(() => {
-                setGameState(prev => ({
-                    ...prev,
-                    breakTime: prev.breakTime + 1
-                }));
-             }, 1000);
-        }
+    if (gameState.isStarted && !gameState.isPaused) {
+      gameTimer = setInterval(() => {
+          setGameState(prev => {
+              if (prev.levelTime <= 1) {
+                  playLevelEndSound();
+                  const nextLevel = prev.currentLevel < settings.blinds.length ? prev.currentLevel + 1 : prev.currentLevel;
+                  return {
+                      ...prev,
+                      totalTime: prev.totalTime + 1,
+                      currentLevel: nextLevel,
+                      levelTime: settings.levelDuration * 60,
+                  };
+              }
+              return {
+                  ...prev,
+                  totalTime: prev.totalTime + 1,
+                  levelTime: prev.levelTime - 1,
+              };
+          });
+      }, 1000);
+    } else if (gameState.isStarted && gameState.isPaused) {
+       gameTimer = setInterval(() => {
+          setGameState(prev => ({
+              ...prev,
+              breakTime: prev.breakTime + 1
+          }));
+       }, 1000);
     }
     return () => clearInterval(gameTimer);
   }, [gameState.isStarted, gameState.isPaused, settings.blinds.length, settings.levelDuration]);
+
+  useEffect(() => {
+    if (gameState.isStarted && lastLevelEta) {
+      const interval = setInterval(() => {
+        if (!gameState.isPaused) {
+          const secondsToLastLevel = (settings.blinds.length - 1) * settings.levelDuration * 60;
+          const eta = new Date(gameStartTimeRef.current!.getTime() + (secondsToLastLevel * 1000) + (totalPausedTimeRef.current * 1000));
+          setLastLevelEta(eta);
+        }
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [gameState.isStarted, gameState.isPaused, lastLevelEta, settings.blinds.length, settings.levelDuration]);
+
 
   const handleSettingsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -206,6 +222,13 @@ export default function PokerTimer() {
     }
 
     setSettings(parsedSettings);
+
+    gameStartTimeRef.current = new Date();
+    totalPausedTimeRef.current = 0;
+    const secondsToLastLevel = (parsedSettings.blinds.length - 1) * parsedSettings.levelDuration * 60;
+    const eta = new Date(gameStartTimeRef.current.getTime() + secondsToLastLevel * 1000);
+    setLastLevelEta(eta);
+    
     setGameState(prev => ({
       ...prev,
       isStarted: true,
@@ -222,11 +245,22 @@ export default function PokerTimer() {
   };
 
   const togglePause = () => {
-    setGameState(prev => ({
-        ...prev,
-        isPaused: !prev.isPaused,
-        breakTime: 0,
-    }));
+    setGameState(prev => {
+        const isNowPaused = !prev.isPaused;
+        if (isNowPaused) {
+            pauseStartTimeRef.current = Date.now();
+        } else if (pauseStartTimeRef.current) {
+            const pauseDuration = (Date.now() - pauseStartTimeRef.current) / 1000;
+            totalPausedTimeRef.current += pauseDuration;
+            pauseStartTimeRef.current = null;
+        }
+
+        return {
+            ...prev,
+            isPaused: isNowPaused,
+            breakTime: 0,
+        };
+    });
   };
 
   const handleReset = () => {
@@ -242,6 +276,10 @@ export default function PokerTimer() {
       addOns: 0,
       breakTime: 0,
     });
+    setLastLevelEta(null);
+    gameStartTimeRef.current = null;
+    totalPausedTimeRef.current = 0;
+    pauseStartTimeRef.current = null;
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       audioContextRef.current.close();
     }
@@ -383,7 +421,7 @@ export default function PokerTimer() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-1 grid grid-rows-2 gap-4">
+        <div className="md:col-span-1 grid grid-rows-3 gap-4">
             <StatCard 
                 icon={<Timer size={20}/>} 
                 label="Total Time" 
@@ -399,6 +437,13 @@ export default function PokerTimer() {
                     {nextBlinds && <p className="text-sm text-muted-foreground">Next: {nextBlinds.smallBlind.toLocaleString()} / {nextBlinds.bigBlind.toLocaleString()} (Ante: {nextBlinds.ante.toLocaleString()})</p>}
                 </CardContent>
             </Card>
+            {lastLevelEta && (
+              <StatCard
+                icon={<Clock size={20} />}
+                label="Final Level ETA"
+                value={lastLevelEta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              />
+            )}
         </div>
         <div className="md:col-span-2 p-6 rounded-lg bg-card flex flex-col justify-center items-center space-y-2">
             {gameState.isPaused ? (
@@ -409,8 +454,8 @@ export default function PokerTimer() {
             ) : (
               <>
                 <div className="w-full flex justify-between items-baseline">
-                    <p className="text-sm font-medium text-muted-foreground">Level</p>
-                    <p className="text-sm font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
+                    <p className="text-xl font-medium text-muted-foreground">Level</p>
+                    <p className="text-xl font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
                 </div>
                 <p className={`text-7xl font-bold tracking-tighter ${levelTimerColor}`}>{formatTime(gameState.levelTime)}</p>
                 <Progress value={progressValue} className="w-full h-3 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
@@ -443,5 +488,3 @@ export default function PokerTimer() {
     </div>
   );
 }
-
-    
