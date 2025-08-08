@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatCard } from '@/components/stat-card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash } from 'lucide-react';
+import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma } from 'lucide-react';
 
 interface BlindLevel {
   smallBlind: number;
@@ -44,15 +44,6 @@ const formatTime = (totalSeconds: number): string => {
 
 const defaultBlinds: BlindLevel[] = [
   { smallBlind: 100, bigBlind: 200 },
-  { smallBlind: 200, bigBlind: 400 },
-  { smallBlind: 300, bigBlind: 600 },
-  { smallBlind: 400, bigBlind: 800 },
-  { smallBlind: 500, bigBlind: 1000 },
-  { smallBlind: 600, bigBlind: 1200 },
-  { smallBlind: 800, bigBlind: 1600 },
-  { smallBlind: 1000, bigBlind: 2000 },
-  { smallBlind: 1500, bigBlind: 3000 },
-  { smallBlind: 2000, bigBlind: 4000 },
 ];
 
 export default function PokerTimer() {
@@ -75,11 +66,14 @@ export default function PokerTimer() {
     players: settings.initialPlayers,
     rebuys: 0,
     addOns: 0,
+    breakTime: 0,
   });
+
+  const [blindIncrement, setBlindIncrement] = useState(500);
 
   const totalChips = useMemo(() => {
     return settings.initialStack * settings.initialPlayers + gameState.rebuys * settings.rebuyStack + gameState.addOns * settings.addOnStack;
-  }, [settings.initialStack, settings.initialPlayers, gameState.rebuys, settings.rebuyStack, settings.addOns, settings.addOnStack]);
+  }, [settings.initialStack, settings.initialPlayers, gameState.rebuys, settings.rebuyStack, gameState.addOns, settings.addOnStack]);
 
   const averageStack = useMemo(() => {
     return gameState.players > 0 ? Math.floor(totalChips / gameState.players) : 0;
@@ -94,28 +88,37 @@ export default function PokerTimer() {
   }, [gameState.currentLevel, settings.blinds]);
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (gameState.isStarted && !gameState.isPaused) {
-      timer = setInterval(() => {
-        setGameState(prev => {
-          if (prev.levelTime <= 1) {
-            const nextLevel = prev.currentLevel < settings.blinds.length ? prev.currentLevel + 1 : prev.currentLevel;
-            return {
-              ...prev,
-              totalTime: prev.totalTime + 1,
-              currentLevel: nextLevel,
-              levelTime: settings.levelDuration * 60,
-            };
-          }
-          return {
-            ...prev,
-            totalTime: prev.totalTime + 1,
-            levelTime: prev.levelTime - 1,
-          };
-        });
-      }, 1000);
+    let gameTimer: NodeJS.Timeout;
+    if (gameState.isStarted) {
+        if (!gameState.isPaused) {
+            gameTimer = setInterval(() => {
+                setGameState(prev => {
+                    if (prev.levelTime <= 1) {
+                        const nextLevel = prev.currentLevel < settings.blinds.length ? prev.currentLevel + 1 : prev.currentLevel;
+                        return {
+                            ...prev,
+                            totalTime: prev.totalTime + 1,
+                            currentLevel: nextLevel,
+                            levelTime: settings.levelDuration * 60,
+                        };
+                    }
+                    return {
+                        ...prev,
+                        totalTime: prev.totalTime + 1,
+                        levelTime: prev.levelTime - 1,
+                    };
+                });
+            }, 1000);
+        } else {
+             gameTimer = setInterval(() => {
+                setGameState(prev => ({
+                    ...prev,
+                    breakTime: prev.breakTime + 1
+                }));
+             }, 1000);
+        }
     }
-    return () => clearInterval(timer);
+    return () => clearInterval(gameTimer);
   }, [gameState.isStarted, gameState.isPaused, settings.blinds.length, settings.levelDuration]);
 
   const handleSettingsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -133,7 +136,9 @@ export default function PokerTimer() {
 
   const addBlindLevel = () => {
     const lastLevel = settings.blinds[settings.blinds.length - 1] || { smallBlind: 0, bigBlind: 0 };
-    const newLevel = { smallBlind: lastLevel.bigBlind, bigBlind: lastLevel.bigBlind * 2 };
+    const increment = Number(blindIncrement) || 0;
+    const newSmallBlind = lastLevel.smallBlind + increment;
+    const newLevel = { smallBlind: newSmallBlind, bigBlind: newSmallBlind * 2 };
     setSettings(prev => ({ ...prev, blinds: [...prev.blinds, newLevel]}));
   };
 
@@ -172,6 +177,7 @@ export default function PokerTimer() {
       players: parsedSettings.initialPlayers,
       rebuys: 0,
       addOns: 0,
+      breakTime: 0,
     }));
   };
 
@@ -190,6 +196,7 @@ export default function PokerTimer() {
       players: settings.initialPlayers,
       rebuys: 0,
       addOns: 0,
+      breakTime: 0,
     });
   };
 
@@ -271,9 +278,15 @@ export default function PokerTimer() {
                     </TableBody>
                 </Table>
             </div>
-            <Button variant="outline" size="sm" onClick={addBlindLevel} className="mt-2">
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Level
-            </Button>
+            <div className="flex items-end gap-2 mt-2">
+              <div className="space-y-1">
+                <Label htmlFor="blindIncrement" className="text-xs">Small Blind Increment</Label>
+                <Input id="blindIncrement" type="number" value={blindIncrement} onChange={(e) => setBlindIncrement(Number(e.target.value))} className="h-9"/>
+              </div>
+              <Button variant="outline" size="sm" onClick={addBlindLevel} className="h-9">
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add Level
+              </Button>
+            </div>
           </div>
 
           <Button onClick={handleStartGame} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
@@ -309,16 +322,25 @@ export default function PokerTimer() {
             </Card>
         </div>
         <div className="md:col-span-2 p-6 rounded-lg bg-card flex flex-col justify-center items-center space-y-3">
-            <div className="w-full flex justify-between items-baseline">
-                <p className="text-sm font-medium text-muted-foreground">Current Level</p>
-                <p className="text-sm font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
-            </div>
-            <p className="text-7xl font-bold tracking-tighter text-accent">{formatTime(gameState.levelTime)}</p>
-            <Progress value={progressValue} className="w-full h-4 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
+            {gameState.isPaused ? (
+                <div className="text-center">
+                    <p className="text-5xl font-bold text-yellow-400">Break</p>
+                    <p className="text-6xl font-bold tracking-tighter text-yellow-300">{formatTime(gameState.breakTime)}</p>
+                </div>
+            ) : (
+              <>
+                <div className="w-full flex justify-between items-baseline">
+                    <p className="text-sm font-medium text-muted-foreground">Current Level</p>
+                    <p className="text-sm font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
+                </div>
+                <p className="text-7xl font-bold tracking-tighter text-accent">{formatTime(gameState.levelTime)}</p>
+                <Progress value={progressValue} className="w-full h-4 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
+              </>
+            )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard icon={<Users size={24}/>} label="Players" value={gameState.players}>
            <div className="flex w-full gap-2">
             <Button variant="outline" size="sm" onClick={() => handlePlayerCount(-1)} disabled={gameState.players <= 0}><span className="sr-only">Remove player</span><Minus/></Button>
@@ -335,6 +357,7 @@ export default function PokerTimer() {
                 <Plus className="mr-2 h-4 w-4"/> Add Add-on
             </Button>
         </StatCard>
+        <StatCard icon={<Sigma size={24}/>} label="Total Chips" value={totalChips.toLocaleString()} />
         <StatCard icon={<BarChart size={24}/>} label="Average Stack" value={averageStack.toLocaleString()} />
       </div>
 
@@ -350,3 +373,5 @@ export default function PokerTimer() {
     </div>
   );
 }
+
+    
