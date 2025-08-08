@@ -20,7 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma, Clock } from 'lucide-react';
+import { Timer, Layers, Users, Repeat, BarChart, Play, Pause, Trash2, Plus, Minus, Settings, PlusCircle, Trash, Sigma, Clock, Gamepad2, Hourglass } from 'lucide-react';
 
 interface BlindLevel {
   smallBlind: number;
@@ -392,7 +392,7 @@ export default function PokerTimer() {
   return (
     <div className="space-y-4 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold tracking-tighter text-accent">Hold'em Timer</h1>
+        <h1 className="text-3xl font-bold tracking-tighter text-accent flex items-center gap-2"><Gamepad2 />Hold'em Timer</h1>
         <div className="flex gap-2">
             <Button onClick={togglePause} size="default" className="w-[120px] bg-accent hover:bg-accent/90 text-accent-foreground">
               {gameState.isPaused ? <Play className="mr-2" /> : <Pause className="mr-2" />}
@@ -421,15 +421,22 @@ export default function PokerTimer() {
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="md:col-span-1 grid grid-rows-3 gap-4">
-            <StatCard 
-                icon={<Timer size={20}/>} 
-                label="Total Time" 
-                value={formatTime(gameState.totalTime)} 
-            />
+        <div className="md:col-span-1 grid grid-rows-2 gap-4">
             <Card>
-                <CardHeader className="pb-2">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Time Info</CardTitle>
+                    <Clock size={20} className="text-muted-foreground"/>
+                </CardHeader>
+                <CardContent className="text-sm space-y-1">
+                  <div className="flex justify-between"><span>Total Time:</span> <span className="font-bold">{formatTime(gameState.totalTime)}</span></div>
+                  {gameStartTimeRef.current && <div className="flex justify-between"><span>Start Time:</span> <span className="font-bold">{gameStartTimeRef.current.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>}
+                  {lastLevelEta && <div className="flex justify-between"><span>Final Level ETA:</span> <span className="font-bold">{lastLevelEta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>}
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">Blinds / Ante</CardTitle>
+                    <Layers size={20} className="text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
                     <p className="text-2xl font-bold">{currentBlinds.smallBlind.toLocaleString()} / {currentBlinds.bigBlind.toLocaleString()}</p>
@@ -437,13 +444,6 @@ export default function PokerTimer() {
                     {nextBlinds && <p className="text-sm text-muted-foreground">Next: {nextBlinds.smallBlind.toLocaleString()} / {nextBlinds.bigBlind.toLocaleString()} (Ante: {nextBlinds.ante.toLocaleString()})</p>}
                 </CardContent>
             </Card>
-            {lastLevelEta && (
-              <StatCard
-                icon={<Clock size={20} />}
-                label="Final Level ETA"
-                value={lastLevelEta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              />
-            )}
         </div>
         <div className="md:col-span-2 p-6 rounded-lg bg-card flex flex-col justify-center items-center space-y-2">
             {gameState.isPaused ? (
