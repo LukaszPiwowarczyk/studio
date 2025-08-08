@@ -55,7 +55,7 @@ const formatTime = (totalSeconds: number): string => {
 };
 
 const defaultBlinds: BlindLevel[] = [
-  { smallBlind: 100, bigBlind: 200, ante: 200 },
+  { smallBlind: 500, bigBlind: 1000, ante: 1000 },
 ];
 
 export default function PokerTimer() {
