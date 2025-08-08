@@ -466,10 +466,9 @@ export default function PokerTimer() {
                 </div>
             ) : (
               <>
-                <div className="w-full flex justify-between items-baseline">
-                    <p className="text-2xl font-medium text-muted-foreground">Level</p>
-                    <p className="text-2xl font-medium text-muted-foreground">{gameState.currentLevel}/{settings.blinds.length}</p>
-                </div>
+                <p className="text-4xl font-medium text-muted-foreground text-center">
+                    Level {gameState.currentLevel}/{settings.blinds.length}
+                </p>
                 <p className={`text-7xl font-bold tracking-tighter ${levelTimerColor}`}>{formatTime(gameState.levelTime)}</p>
                 <Progress value={progressValue} className="w-full h-3 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
               </>
