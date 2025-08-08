@@ -303,12 +303,12 @@ export default function PokerTimer() {
     setGameState(prev => ({ ...prev, players: Math.max(0, prev.players + amount) }));
   };
   
-  const handleRebuy = () => {
-    setGameState(prev => ({...prev, rebuys: prev.rebuys + 1}));
+  const handleRebuy = (amount: number) => {
+    setGameState(prev => ({...prev, rebuys: Math.max(0, prev.rebuys + amount)}));
   }
 
-  const handleAddOn = () => {
-    setGameState(prev => ({...prev, addOns: prev.addOns + 1}));
+  const handleAddOn = (amount: number) => {
+    setGameState(prev => ({...prev, addOns: Math.max(0, prev.addOns + amount)}));
   }
 
   const progressValue = (settings.levelDuration * 60 - gameState.levelTime) / (settings.levelDuration * 60) * 100;
@@ -443,7 +443,7 @@ export default function PokerTimer() {
                 <CardContent className="text-sm space-y-1">
                   <div className="flex justify-between"><span>Total Time:</span> <span className="font-bold">{formatTime(gameState.totalTime)}</span></div>
                   {gameStartTimeRef.current && <div className="flex justify-between"><span>Start Time:</span> <span className="font-bold">{gameStartTimeRef.current.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>}
-                  {lastLevelEta && <div className="flex justify-between"><span>Final Level ETA:</span> <span className="font-bold">{lastLevelEta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>}
+                  {lastLevelEta && <div className="flex justify-between"><span>Final Level ({settings.blinds.length}) ETA:</span> <span className="font-bold">{lastLevelEta.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>}
                 </CardContent>
             </Card>
             <Card>
@@ -467,7 +467,8 @@ export default function PokerTimer() {
             ) : (
               <>
                 <p className="text-4xl font-medium text-muted-foreground text-center">
-                    Level {gameState.currentLevel}/{settings.blinds.length}
+                    Level <span className="text-5xl font-bold text-foreground">{gameState.currentLevel}</span>
+                    <span className="text-3xl text-muted-foreground">/{settings.blinds.length}</span>
                 </p>
                 <p className={`text-7xl font-bold tracking-tighter ${levelTimerColor}`}>{formatTime(gameState.levelTime)}</p>
                 <Progress value={progressValue} className="w-full h-3 [&>div]:bg-accent transition-all duration-1000 ease-linear"/>
@@ -484,14 +485,16 @@ export default function PokerTimer() {
            </div>
         </StatCard>
         <StatCard icon={<Repeat size={20}/>} label="Rebuys" value={gameState.rebuys}>
-            <Button variant="outline" className="w-full" size="sm" onClick={handleRebuy}>
-                <Plus className="mr-2 h-4 w-4"/> Rebuy
-            </Button>
+            <div className="flex w-full gap-2">
+              <Button variant="outline" size="sm" onClick={() => handleRebuy(-1)} disabled={gameState.rebuys <= 0}><span className="sr-only">Remove Rebuy</span><Minus/></Button>
+              <Button variant="outline" size="sm" onClick={() => handleRebuy(1)}><span className="sr-only">Add Rebuy</span><Plus/></Button>
+            </div>
         </StatCard>
         <StatCard icon={<PlusCircle size={20}/>} label="Add-ons" value={gameState.addOns}>
-            <Button variant="outline" className="w-full" size="sm" onClick={handleAddOn}>
-                <Plus className="mr-2 h-4 w-4"/> Add-on
-            </Button>
+           <div className="flex w-full gap-2">
+            <Button variant="outline" size="sm" onClick={() => handleAddOn(-1)} disabled={gameState.addOns <= 0}><span className="sr-only">Remove Add-on</span><Minus/></Button>
+            <Button variant="outline" size="sm" onClick={() => handleAddOn(1)}><span className="sr-only">Add Add-on</span><Plus/></Button>
+           </div>
         </StatCard>
         <StatCard icon={<Sigma size={20}/>} label="Total Chips" value={totalChips.toLocaleString()} />
         <StatCard icon={<BarChart size={20}/>} label="Average Stack" value={averageStack.toLocaleString()} />
